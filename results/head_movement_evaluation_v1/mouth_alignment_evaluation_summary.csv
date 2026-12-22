@@ -1,0 +1,3 @@
+dataset,video,frames,average_raw_opening_ratio,average_aligned_opening_ratio,raw_opening_ratio_std,aligned_opening_ratio_std,average_reference_alignment_error
+GRID,bbaf2n.mpg,75,0.06135353274480711,0.06135353274480715,0.0786790571633776,0.07867905716337775,0.003782645772626616
+Lombard_Front,s10_l_bbat9p.mov,60,0.15574729953912078,0.15574729953912075,0.10887931733496314,0.10887931733496309,0.004813072911960323
