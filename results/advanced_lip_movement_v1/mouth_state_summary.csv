@@ -1,0 +1,7 @@
+dataset,video,mouth_state,number_of_frames,percentage
+GRID,bbaf2n.mpg,relatively closed,23,30.67
+GRID,bbaf2n.mpg,relatively open,23,30.67
+GRID,bbaf2n.mpg,transition,29,38.67
+Lombard_Front,s10_l_bbat9p.mov,relatively closed,18,30.0
+Lombard_Front,s10_l_bbat9p.mov,relatively open,18,30.0
+Lombard_Front,s10_l_bbat9p.mov,transition,24,40.0
