@@ -1,18 +1,23 @@
+# CPU-only PyTorch wheels for Windows and other supported platforms.
+--extra-index-url https://download.pytorch.org/whl/cpu
+
 # Image and video processing
 numpy==1.26.4
 opencv-contrib-python==4.11.0.86
-
-# Face and lip landmarks
 mediapipe==0.10.21
 
 # Data processing and visualization
 matplotlib==3.9.2
 pandas==2.2.3
-scikit-learn
+scikit-learn==1.9.1
 
-# Jupyter notebooks
-jupyter
-ipykernel
+# Used directly by notebooks
+torch==2.15.0+cpu
+torchvision==0.29.2+cpu
+tqdm==4.70.1
+requests==2.34.2
+huggingface_hub==2.4.0
 
-# Pretrained model downloads
-huggingface_hub>=0.26.0
+# Jupyter kernel
+jupyter==1.1.1
+ipykernel==7.4.0

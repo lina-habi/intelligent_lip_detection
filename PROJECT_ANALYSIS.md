@@ -1,402 +1,134 @@
-# Intelligent Lip Detection - Project Analysis and Progress Report
+# Project Analysis and Audit
 
-**Repository:** `lina-habi/intelligent_lip_detection`  
-**Branch:** `main`  
-**Report date:** 2026-12-21  
+**Repository:** `lina-habi/intelligent_lip_detection`
+**Branch / audited revision:** `main` / `6e6672d`
+**Audit date:** 2026-12-23
 
-## 1. Executive Summary
+## Executive summary
 
-This repository is an early-stage computer vision and deep-learning project intended to detect faces and lips in videos, track lip landmarks, segment the lip region, and analyze mouth movement over time.
+The project has advanced beyond environment setup and dataset preparation. It now contains notebook experiments for face/lip landmark detection, temporal mouth measurements, face references, 2D alignment, and batch processing. Saved outputs show a promising baseline on frontal GRID and Lombard clips, but this is still an exploratory notebook project—not a completed or validated lip-detection system.
 
-So far, the project has:
+The current work does **not** include pixel-level lip segmentation, a trained model, ground-truth landmark evaluation, or an implemented application in `src/`. Face Mesh landmarks and rectangular mouth crops are useful intermediate signals, but they are not segmentation masks. Side-view face detection failed on all the samples tested so far.
 
-- established a Python/Jupyter development environment;
-- created the intended source-package structure;
-- defined and pinned the main image-processing dependencies;
-- downloaded and extracted 1,000 videos from the GRID corpus for Speaker 1;
-- verified the downloaded videos with OpenCV;
-- generated a CSV containing metadata for all 1,000 videos;
-- performed basic resolution, FPS, frame-count, and duration analysis;
-- documented the project objective and planned workflow in `README.md`.
+This audit did not download, delete, or re-extract any dataset, nor did it run the large detection batches. The first two notebooks' code was left unchanged. Their saved outputs (and those in other notebooks) had machine-specific project-root paths replaced with `<project-root>`. The main portability issue in tracked result CSVs was fixed, the selection inventories now identify the selected clips, and the two batch notebooks now create a fresh MediaPipe Face Mesh tracker for each video. Because those detection cells were not rerun, their old metrics remain historical and must be refreshed before treating them as results of the corrected code.
 
-The project has not yet reached a complete implementation. At the current HEAD, there is no implemented face detection, lip landmark extraction, segmentation, tracking, movement analysis, model training, or evaluation pipeline in the `src/` package.
+## What is in the repository
 
-The commit history indicates that a notebook named `03_face_and_lip_detection.ipynb` was created and then deleted. The notebook's blob is not available in the current local object database, so its exact implementation cannot be recovered or verified from the repository state available for this report.
+### Notebooks
 
-## 2. Project Goal
-
-The README describes the system as an intelligent lip detection and movement analysis system using deep learning.
-
-The intended pipeline is:
-
-```text
-Video input
-  -> Face detection
-  -> Lip detection
-  -> Lip segmentation
-  -> Lip-movement analysis
-  -> Results
-```
-
-The long-term objectives are to:
-
-1. detect faces in video sequences;
-2. locate the lip region;
-3. extract and track lip landmarks;
-4. segment lips;
-5. analyze lip movement over time;
-6. evaluate the proposed methods.
-
-## 3. Repository Structure
-
-### 3.1 Tracked Project Files
-
-```text
-.gitignore
-README.md
-requirements.txt
-notebooks/
-  00_environment_test.ipynb
-  01_download_dataset.ipynb
-  02_dataset_inspection.ipynb
-results/
-  dataset_inspection/
-    video_information.csv
-src/
-  __init__.py
-  analysis/
-    __init__.py
-  detection/
-    __init__.py
-  segmentation/
-    __init__.py
-  tracking/
-    __init__.py
-  utils/
-    __init__.py
-```
-
-### 3.2 Directory Roles
-
-- `src/detection/`: intended for face and lip detection code.
-- `src/segmentation/`: intended for lip-region segmentation.
-- `src/tracking/`: intended for temporal tracking across frames.
-- `src/analysis/`: intended for movement metrics and time-series analysis.
-- `src/utils/`: intended for shared helper functions.
-- `notebooks/`: experiments and step-by-step setup/inspection work.
-- `results/dataset_inspection/`: generated dataset metadata.
-- `data/`: datasets and private video files are excluded through `.gitignore`.
-- `models/`: described in the README but not currently present as a tracked directory.
-- `report/`: described in the README but not currently present.
-
-### 3.3 Ignored Data and Artifacts
-
-The `.gitignore` is designed to exclude:
-
-- `.venv/` and `venv/`;
-- Python caches and compiled files;
-- Jupyter checkpoints;
-- VS Code configuration;
-- dataset and processed-video directories;
-- `.mp4`, `.avi`, and `.mov` video files;
-- model weight formats `.pth`, `.pt`, and `.onnx`;
-- temporary results.
-
-The repository therefore does not contain the GRID videos themselves or a committed virtual environment. The local dataset remains under `data/datasets/GRID/speaker_01/raw_videos/`.
-
-## 4. Environment and Dependencies
-
-The environment notebook reports:
-
-- Python: `3.11.9`, 64-bit;
-- kernel executable: `.venv/Scripts/python.exe`;
-- OpenCV: `4.11.0`;
-- MediaPipe: `0.10.21`;
-- NumPy: `1.26.4`;
-- Matplotlib: `3.9.2`;
-- Pandas: `2.2.3`;
-- PyTorch: `2.15.0+cpu`;
-- Torchvision: `0.29.2+cpu`;
-- scikit-learn: `1.9.1`;
-- CUDA: unavailable.
-
-The pinned and declared dependencies are:
-
-- NumPy `1.26.4`;
-- OpenCV Contrib `4.11.0.86`;
-- MediaPipe `0.10.21`;
-- Matplotlib `3.9.2`;
-- Pandas `2.2.3`;
-- scikit-learn;
-- Jupyter;
-- `ipykernel`;
-- `huggingface_hub >= 0.26.0`.
-
-The environment notebook successfully imported all required libraries and ran a basic PyTorch tensor operation. Both environment-test notebook cells confirmed:
-
-```text
-All libraries imported successfully!
-```
-
-and:
-
-```text
-Everything is working!
-```
-
-The observed PyTorch build is CPU-only, and CUDA was reported as unavailable.
-
-## 5. Dataset Work
-
-### 5.1 GRID Corpus
-
-The project downloaded Speaker 1 of the GRID corpus from:
-
-```text
-https://spandh.dcs.shef.ac.uk/gridcorpus/s1/video/s1.mpg_vcd.zip
-```
-
-The download notebook:
-
-1. locates the project root using `Path.cwd().parent`;
-2. creates `data/datasets/GRID/speaker_01/downloads`;
-3. creates `data/datasets/GRID/speaker_01/raw_videos`;
-4. downloads the archive in streaming chunks;
-5. skips the download if the ZIP file already exists;
-6. extracts the archive;
-7. searches for supported video extensions.
-
-The notebook verified 1,000 `.mpg` videos in the extracted dataset. A frame from `bbaf2n.mpg` was successfully decoded.
-
-### 5.2 First-Frame Verification
-
-For the first inspected video:
-
-- width: `360` pixels;
-- height: `288` pixels;
-- FPS: `25`;
-- frame count: `75`;
-- duration: `3.0` seconds.
-
-The decoded frame was displayed using Matplotlib and OpenCV with BGR-to-RGB conversion.
-
-### 5.3 Dataset Metadata
-
-The dataset-inspection notebook opened every discovered `.mpg` file and created a pandas DataFrame with:
-
-- `filename`;
-- `width`;
-- `height`;
-- `fps`;
-- `frames`;
-- `duration_seconds`.
-
-The metadata was saved to [video_information.csv](results/dataset_inspection/video_information.csv).
-
-Verified metadata:
-
-| Metric | Result |
+| Notebook | Purpose and audit findings |
 |---|---|
-| Total videos | 1,000 |
-| Readable videos | 1,000 |
-| Resolution | 360 x 288 for all videos |
-| FPS | 25.0 for all videos |
-| Mean frame count | 74.995 |
-| Minimum frame count | 74 |
-| Maximum frame count | 75 |
-| Mean duration | 2.9998 seconds |
-| Minimum duration | 2.96 seconds |
-| Maximum duration | 3.0 seconds |
+| `00_environment_test.ipynb` | Imports the project dependencies and runs a small PyTorch CPU check. The project `.venv` previously passed these checks after repair. |
+| `01_download_dataset.ipynb` | Downloads/extracts GRID and Lombard data. Current GRID selection is speakers 01–03. Do not rerun merely to continue; the existing local datasets are present. |
+| `02_inspect_dataset.ipynb` | Counts datasets and checks a small sample (10 sorted clips per group). Its saved `video_information.csv` is still an older report for GRID Speaker 01 only. |
+| `03_face_and_lip_landmark_detection.ipynb` | Single-video MediaPipe Face Mesh baseline and mouth/lip landmark visualization. This is landmark extraction, not pixel-level lip segmentation. |
+| `04_lip_tracking_and_movement_analysis.ipynb` | Exploratory temporal mouth measurements and relative movement states on a very small sample. |
+| `05_advanced_lip_movement_analysis.ipynb` | Further feature and movement experiments; the evidence remains limited to the small sample. |
+| `06_face_reference.ipynb` | Tests face-reference landmarks on frontal and side-view examples. The tested side-view clips had no face detections. |
+| `07_head_movement_analysis.ipynb` | Measures image-plane movement and compares an alignment-based result on two clips. The change is not consistent across the two clips. |
+| `08_evaluate_head_alignment_and_mouth_measurements.ipynb` | Compares mouth measurements before/after 2D alignment. Its conclusion now explains that the opening-to-width ratio is invariant to uniform-scale similarity transforms and is not an accuracy metric. |
+| `09_batch_face_and_lip_landmark_detection.ipynb` | Small pilot: first 20 lexically sorted clips from each of GRID and Lombard front view. It is not representative or speaker-balanced. The processing cell now resets Face Mesh for each video and writes relative paths. |
+| `10_balanced_video_selection_and_landmark_detection.ipynb` | Selects up to five lexically sorted clips per speaker and runs landmark extraction. It is balanced within each dataset by speaker, not by dataset. The processing cell now resets Face Mesh per video; the selection CSV includes each clip path. |
 
-The duration distribution was visualized with a Matplotlib histogram.
+### Source, data, and outputs
 
-## 6. Git and Development History
+- `src/` contains package `__init__.py` files only; reusable processing modules have not yet been implemented.
+- `data/` is local and ignored by Git. Dataset videos and virtual-environment files are not tracked.
+- `results/` contains tracked experiment outputs and CSVs. These are exploratory artifacts, not a held-out evaluation.
+- There is no trained model or checkpoint in the repository.
+- `README.md` now describes the actual current status, notebook order, and major limitations.
 
-| Date | Commit | Work recorded |
-|---|---|---|
-| 2026-11-26 01:00 | `c116d40` | Initial repository commit containing initial README and `.gitignore` |
-| 2026-11-26 01:25 | `23e364b` | Added the dependency manifest and refined project setup files |
-| 2026-11-26 02:27 | `cbc9882` | Created the virtual environment workflow, environment notebook, and package directories |
-| 2026-11-26 02:47 | `d86e445` | Expanded environment validation and library checks |
-| 2026-11-26 23:13 | `f1110b0` | Added dataset download and inspection notebooks, dataset metadata, and a face/lip notebook |
-| 2026-12-21 15:37 | `0c0649c` | Deleted `03_face_and_lip_detection.ipynb` |
+## Dataset state and inspection
 
-The repository is currently on `main` and is clean: no uncommitted source changes were reported during this analysis.
+The local dataset inventory observed during the audit:
 
-### Deleted Lip Detection Notebook
+| Dataset | Local files | Notes |
+|---|---:|---|
+| GRID speakers 01–03 | 3,000 `.mpg` videos | 1,000 per speaker |
+| Lombard GRID front | 5,390 `.mov` videos | The downloaded archive contains 5,390, ten fewer than the 5,400 figure published on the dataset page. |
+| Lombard GRID side | 5,390 `.mov` videos | Same archive-count discrepancy; extraction count matches the archive. |
 
-The commit `f1110b0` explicitly added:
+Notebook 02 checked 10 sorted sample videos per group (30 total); all sampled videos decoded. Example metadata from saved outputs:
 
-- `notebooks/01_download_dataset.ipynb`;
-- `notebooks/02_dataset_inspection.ipynb`;
-- `notebooks/03_face_and_lip_detection.ipynb`;
-- `results/dataset_inspection/video_information.csv`.
+| Sample group | Resolution | FPS | Sample frame count |
+|---|---:|---:|---:|
+| GRID | 360 × 288 | 25 | 75 |
+| Lombard front | 720 × 480 | 24.08 | 60 |
+| Lombard side | 864 × 480 | 24 | 61 |
 
-The follow-up commit `0c0649c` deleted the third notebook. Its exact commit-tree object is unavailable in the local repository database, so this report does not claim to know any model architecture or detection code that may have been in it.
+`results/dataset_inspection/video_information.csv` contains 1,000 rows from an earlier GRID Speaker 01 inspection. It is **not** a fresh complete inventory for the current 3,000 GRID and 10,780 Lombard files. Notebook 02 currently does not regenerate that full CSV. This audit intentionally did not run a full metadata scan or alter the first two notebooks' code.
 
-## 7. Current Implementation Status
+### Running the dataset notebook safely
 
-### 7.1 Completed
+1. Keep the existing `data/` directory and downloaded archives/videos. Do not delete anything just because the notebooks are being reviewed.
+2. Select the project's `.venv` kernel.
+3. Run notebook 00 if you want to confirm imports.
+4. Run notebook 01 only if a required archive/dataset is actually missing or incomplete. It is not a prerequisite for running notebooks that use the existing files.
+5. Run notebook 02 to perform its small count/sample checks; it does not need to redownload the data.
 
-- project identity and objectives;
-- basic package structure;
-- dependencies and virtual environment setup;
-- library import validation;
-- CPU PyTorch smoke test;
-- GRID archive download automation;
-- archive extraction;
-- dataset video discovery;
-- frame decoding;
-- metadata extraction;
-- CSV export;
-- basic duration visualization.
+The notebooks locate the project root from either the repository folder or its `notebooks/` subfolder. The dataset code was not changed in this audit.
 
-### 7.2 Not Implemented in the Current Repository
+## Saved experiment results
 
-The current `src/` package contains only empty `__init__.py` files. No tracked `.py` implementation is present for:
+### Face and lip landmarks
 
-- face detection;
-- MediaPipe face or lip landmark extraction;
-- landmark normalization;
-- lip-region cropping;
-- lip segmentation;
-- inter-frame tracking;
-- mouth-aspect or contour-distance calculation;
-- optical-flow movement estimation;
-- sequence dataset preparation;
-- PyTorch model definition;
-- model training;
-- model inference;
-- evaluation metrics;
-- experiment configuration;
-- reusable CLI or application entry point.
+- Saved baseline samples show face/landmark detections on GRID and Lombard front-view clips.
+- The tested Lombard side-view clips produced **0 detections across 61 frames** in the inspected example, and the side-view examples in the face-reference notebook also failed. Do not interpret the current method as side-view capable.
+- Landmark coordinates and rectangular mouth crops do not provide pixel-accurate lip boundaries or segmentation labels.
 
-No model weights, training datasets, test suite, evaluation outputs, or model checkpoints are currently tracked.
+### Temporal movement
 
-### 7.3 Readiness Assessment
+- Notebooks 04 and 05 analyze only two example videos: one GRID clip and one Lombard front clip (135 detected frames in total).
+- Mouth-state labels are derived from relative per-video measurements/quantiles. They are exploratory labels, not speech, phoneme, or word annotations.
 
-| Area | Status |
-|---|---|
-| Project documentation | Basic, but placeholders remain |
-| Environment setup | Complete for initial experimentation |
-| Dataset acquisition | Complete for GRID Speaker 1 |
-| Dataset inspection | Complete at a basic metadata level |
-| Face/lip detection | Not implemented in current tracked state |
-| Segmentation | No implementation |
-| Temporal tracking | No implementation |
-| Movement analysis | No implementation |
-| Deep-learning training | Not started in tracked code |
-| Evaluation | Not started |
-| Reproducible source pipeline | Not present |
-| Automated tests | Not present |
+### Head movement and alignment
 
-## 8. Technical Risks and Gaps
+- In notebook 07, average lip-center step changed from `0.001405` to `0.001118` for the GRID example (about 20.5% lower), but from `0.001628` to `0.002067` for the Lombard-front example (about 27.0% higher). This is mixed evidence from only two clips, not proof that alignment consistently reduces movement.
+- In notebook 08, the saved mouth opening-to-width ratios are effectively unchanged by alignment: approximately `0.061354` for GRID and `0.155747` for Lombard front. This is expected when a uniform-scale similarity transform is applied to both measurements; it does not demonstrate improved accuracy.
+- The recorded alignment errors (about `0.00378` and `0.00481`) measure fit to the selected reference points, not correctness against ground-truth landmarks or pose.
 
-1. **No reusable source code**
+### Batch results
 
-   The workflows are notebook-only. Re-running a notebook from an arbitrary working directory may depend on the notebook server location.
+| Saved run | Selected clips | Saved landmark frames | What the outputs show |
+|---|---:|---:|---|
+| Notebook 09 pilot | 40 (20 GRID, 20 Lombard front) | 2,828 | 39 clips at 100% detection and one at 98.33%; first sorted clips, not a representative speaker sample. |
+| Notebook 10 v2 | 285 (15 GRID, 270 Lombard front) | 17,950 | Saved detection summary reports 100% for these selected frames; GRID includes 3 speakers and Lombard front 54 speakers. |
 
-2. **Unsafe assumptions about dataset structure**
+The v2 run is speaker-balanced within each dataset (up to five clips per speaker), but the dataset totals are very unequal (15 versus 270 clips), and the first sorted filenames are selected rather than a randomized or utterance-stratified sample. A 100% detector rate is not a measure of landmark accuracy or generalization.
 
-   The notebooks use `Path.cwd().parent` to locate the project. This requires the Jupyter kernel working directory to be `notebooks/`; it is implicit rather than centrally configured.
+The CSVs now store project-relative paths and can be reopened on another checkout with the same data layout. Missing video identity was reconstructed in the v1/v2 selection CSVs from the existing detection summaries; no inference was rerun for this repair. The references were checked against the local files: all 22,543 video-path references in the migrated output tables resolve.
 
-3. **No environment lock beyond manual requirements**
+## Environment and dependencies
 
-   `requirements.txt` does not pin `requests`, `huggingface_hub`, or `jupyter` subdependencies, and no fully resolved lock file is present.
+The earlier environment repair used the project's `.venv`. The verified environment included Python 3.11.9, CPU-only PyTorch, OpenCV, MediaPipe, NumPy, Pandas, Matplotlib, and scikit-learn. The environment notebook's import and CPU smoke checks passed, and `pip check` reported no broken requirements at that time. CUDA was unavailable.
 
-4. **CPU-only PyTorch**
+`requirements.txt` now lists the direct notebook dependencies, pins the versions already observed in the working environment, and uses the PyTorch CPU wheel index for the CPU-only `torch` and `torchvision` packages. To install into the project environment:
 
-   Training or high-volume processing may be slow on this environment. No GPU was detected.
-
-5. **Notebook output is not sufficient validation**
-
-   The environment notebook confirms imports, but no tests verify face detection, correct file discovery, frame processing, output schemas, or movement calculations.
-
-6. **No dataset split**
-
-   No train, validation, or test split is defined.
-
-7. **No labels or transcripts integration**
-
-   Speaker 1 was downloaded as a video set, but no alignment to GRID labels or metadata is currently implemented.
-
-8. **No data-quality report**
-
-   The notebook verifies readability of all 1,000 videos but does not yet measure corrupt frames, scene diversity, face visibility, or landmark confidence.
-
-9. **Missing project team and report details**
-
-   `README.md` contains team placeholders and no names or role assignments.
-
-10. **Deleted implementation**
-
-   Because the face/lip notebook is absent and its blob is unavailable locally, prior work cannot be audited or rerun.
-
-## 9. Recommended Next Steps
-
-### Phase 1: Stabilize the Dataset Pipeline
-
-- move notebook logic into reusable modules under `src/`;
-- centralize project paths in a configuration helper;
-- validate the dataset layout and required files;
-- inspect the 1,000 decoded frames for readability and consistent face presence;
-- record checksums and dataset provenance;
-- add downloader recovery and partial-download handling;
-- integrate GRID annotations or sentence metadata if they are needed for supervised learning.
-
-### Phase 2: Implement Face and Lip Detection
-
-- choose and document one implementation baseline;
-- define the face/lip landmark coordinate schema;
-- implement a MediaPipe inference module;
-- crop and normalize lip regions;
-- handle missing faces or low-confidence detections;
-- save an annotated sample frame for visual verification;
-- add unit tests for frame conversion and landmark parsing.
-
-### Phase 3: Add Tracking and Movement Analysis
-
-- track detections across adjacent frames;
-- reject unstable or implausible landmark sequences;
-- implement and document at least one lip-movement metric;
-- visualize landmark trajectories and feature time series;
-- evaluate temporal behavior against a held-out subset.
-
-### Phase 4: Add Deep-Learning Capabilities
-
-- decide whether the task is segmentation, landmark prediction, or lip-reading/movement classification;
-- build a labeled dataset and explicit train/validation/test split;
-- define the model and preprocessing pipeline;
-- add deterministic training configuration;
-- record metrics and confusion/error analysis;
-- save versioned model checkpoints.
-
-### Phase 5: Reproducibility and Delivery
-
-- add a test suite;
-- add package entry points or scripts;
-- add a complete setup guide;
-- add model-card-style documentation;
-- generate final figures and evaluation reports;
-- complete README team and project status sections.
-
-## 10. Suggested Project Workflow
-
-```text
-Configuration
-  -> Dataset discovery and validation
-  -> Frame extraction
-  -> Face detection
-  -> Lip landmark extraction
-  -> Lip-region normalization
-  -> Temporal tracking
-  -> Feature extraction or segmentation
-  -> Training / evaluation
-  -> Metrics and visual reports
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-## 11. Deliverable Interpretation
+The manifest change itself was not installed or tested as a fresh environment during this audit; the existing environment was used for the earlier checks.
 
-At this point, the repository represents a **dataset-preparation and environment-validation milestone**, not yet a finished lip-detection or lip-movement-analysis system.
+## Corrections made in this audit
 
-The strongest verified accomplishments are the successful setup of the Python environment and the reproducible acquisition and metadata inspection of 1,000 GRID Speaker 1 videos. The main missing milestone is implementation of the core visual pipeline and a measurable evaluation stage.
+1. **Portable saved paths:** converted absolute local paths in the three tracked landmark tables to paths relative to the repository. Added paths to the batch detection summary and rebuilt the balanced selection inventories with dataset, speaker, filename, and relative path.
+2. **Per-video tracking state:** notebooks 09 and 10 now create and close a `FaceMesh` instance for each clip instead of sharing tracking state across unrelated videos. Capture handles are also released if frame processing raises.
+3. **Dataset discovery:** notebook 09 now identifies GRID using the exact top-level dataset folder. Its prior substring check also counted Lombard GRID as GRID (13,780 instead of 3,000); the saved discovery and later outputs were cleared to avoid presenting the incorrect count.
+4. **Sampling documentation:** clarified that notebook 09 is a first-sorted-clips pilot and notebook 10 is speaker-balanced within, but not between, datasets.
+5. **Alignment interpretation:** corrected notebook 08's explanation of ratio invariance and reference-fit error.
+6. **Machine-specific output paths:** replaced the local project-root string in saved notebook outputs with `<project-root>`. Notebook 01/02 source code and execution were not changed.
+7. **Project guide and dependencies:** replaced the README template and declared the direct notebook dependencies in `requirements.txt`.
+
+The changed detection cells in notebooks 09 and 10 have their old downstream cell outputs cleared so they are not presented as output from the new code. Existing result CSVs were retained; their metrics are still from the earlier execution and have not yet been regenerated with per-video trackers.
+
+## Remaining gaps and recommended next work
+
+1. **Refresh batch outputs when ready.** Rerun the detection and save cells in notebooks 09 and 10 to regenerate metrics with a separate tracker per video. This processes the selected clips and can take time; it was deliberately not run during this audit.
+2. **Make a small validation protocol.** Choose a manageable, representative sample across speakers, dataset types, and frontal/side views. Record failures and inspect annotated frames; do not rely only on detection percentages.
+3. **Add ground truth before claiming accuracy.** Define the target (landmarks, masks, or movement classes), annotate or obtain appropriate labels, and use speaker-separated train/validation/test splits.
+4. **Decide the modeling task.** The current repository does not yet implement a trained model. Specify whether the eventual goal is lip segmentation, landmark prediction, or movement classification before designing training.
+5. **Build reusable code and tests later.** Once the notebook workflow stabilizes, move shared processing into `src/` and add focused tests for path discovery, missing frames/faces, coordinate conversion, and output schemas.
+6. **Refresh dataset metadata if needed.** The saved 1,000-row metadata CSV is stale relative to the current dataset inventory; a full scan should be a deliberate separate run.
+
+There is no need to rerun dataset downloads to address the current code/documentation issues. No files were removed from `data/`, no full detection batch was run, no model was added, and Git history was not rewritten.
