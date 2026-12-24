@@ -2,7 +2,7 @@
 
 **Repository:** `lina-habi/intelligent_lip_detection`
 **Branch / audited revision:** `main` / `6e6672d`
-**Audit date:** 2026-12-23
+**Audit date:** 2026-12-24
 
 ## Executive summary
 
@@ -29,6 +29,8 @@ This audit did not download, delete, or re-extract any dataset, nor did it run t
 | `08_evaluate_head_alignment_and_mouth_measurements.ipynb` | Compares mouth measurements before/after 2D alignment. Its conclusion now explains that the opening-to-width ratio is invariant to uniform-scale similarity transforms and is not an accuracy metric. |
 | `09_batch_face_and_lip_landmark_detection.ipynb` | Small pilot: first 20 lexically sorted clips from each of GRID and Lombard front view. It is not representative or speaker-balanced. The processing cell now resets Face Mesh for each video and writes relative paths. |
 | `10_balanced_video_selection_and_landmark_detection.ipynb` | Selects up to five lexically sorted clips per speaker and runs landmark extraction. It is balanced within each dataset by speaker, not by dataset. The processing cell now resets Face Mesh per video; the selection CSV includes each clip path. |
+| `11_download_and_inspect_celebamask_hq.ipynb` | Downloads and inspects a 3.15 GB CelebAMask-HQ mirror. Saved outputs show 30,000 images, 29,870 upper-lip masks, 29,896 lower-lip masks, and 29,836 complete pairs. The notebook now matches zero-padded image IDs, reports missing masks, checks ZIP paths before extraction, and skips complete extracted files. |
+| `12_prepare_grid_lombard_test_samples.ipynb` | Uses Notebook 10's saved selection and landmarks to create 36 crops from 12 videos and 6 speakers (18 crops per dataset). The crops are unlabeled, so they support visual or inference checks but cannot measure segmentation accuracy. The notebook now preserves old sample images and reports skipped videos/frames. |
 
 ### Source, data, and outputs
 
@@ -47,6 +49,7 @@ The local dataset inventory observed during the audit:
 | GRID speakers 01–03 | 3,000 `.mpg` videos | 1,000 per speaker |
 | Lombard GRID front | 5,390 `.mov` videos | The downloaded archive contains 5,390, ten fewer than the 5,400 figure published on the dataset page. |
 | Lombard GRID side | 5,390 `.mov` videos | Same archive-count discrepancy; extraction count matches the archive. |
+| CelebAMask-HQ | 30,000 `.jpg` images; 372,767 `.png` masks | Saved inspection found 29,836 image IDs with both upper- and lower-lip masks; 130 images lack an upper-lip mask and 104 lack a lower-lip mask. |
 
 Notebook 02 checked 10 sorted sample videos per group (30 total); all sampled videos decoded. Example metadata from saved outputs:
 
@@ -98,6 +101,12 @@ The v2 run is speaker-balanced within each dataset (up to five clips per speaker
 
 The CSVs now store project-relative paths and can be reopened on another checkout with the same data layout. Missing video identity was reconstructed in the v1/v2 selection CSVs from the existing detection summaries; no inference was rerun for this repair. The references were checked against the local files: all 22,543 video-path references in the migrated output tables resolve.
 
+### CelebAMask-HQ and video crops
+
+The saved Notebook 11 run found 30,000 face images, 372,767 annotation masks, 29,870 upper-lip masks, and 29,896 lower-lip masks. Matching image IDs after zero-padding showed 29,836 complete lip-mask pairs. This is the usable paired-image count from the saved local dataset; an image without either mask is not a complete segmentation example.
+
+Notebook 12's saved manifest contains 36 existing crops: 18 from GRID and 18 from Lombard Front, sampled from 3 speakers and 6 videos per dataset. Crop sizes vary from 61–257 pixels wide and 37–214 pixels high. These crops have no ground-truth lip masks. They can be used to inspect model predictions, but not to calculate accuracy or to claim a held-out test result. The sample uses the first sorted speakers and clips, so it is not representative. A future training pipeline should apply matching crop and resize steps to training images, their masks, and video model inputs.
+
 ## Environment and dependencies
 
 The earlier environment repair used the project's `.venv`. The verified environment included Python 3.11.9, CPU-only PyTorch, OpenCV, MediaPipe, NumPy, Pandas, Matplotlib, and scikit-learn. The environment notebook's import and CPU smoke checks passed, and `pip check` reported no broken requirements at that time. CUDA was unavailable.
@@ -119,6 +128,7 @@ The manifest change itself was not installed or tested as a fresh environment du
 5. **Alignment interpretation:** corrected notebook 08's explanation of ratio invariance and reference-fit error.
 6. **Machine-specific output paths:** replaced the local project-root string in saved notebook outputs with `<project-root>`. Notebook 01/02 source code and execution were not changed.
 7. **Project guide and dependencies:** replaced the README template and declared the direct notebook dependencies in `requirements.txt`.
+8. **New dataset and sample notebooks:** corrected Notebook 11's heading and mask-pair accounting, made ZIP download/extraction safer to rerun, and clarified that Notebook 12 creates unlabeled visual/inference samples rather than an accuracy test set. Removed the code that deleted existing sample PNG files.
 
 The changed detection cells in notebooks 09 and 10 have their old downstream cell outputs cleared so they are not presented as output from the new code. Existing result CSVs were retained; their metrics are still from the earlier execution and have not yet been regenerated with per-video trackers.
 
@@ -131,4 +141,4 @@ The changed detection cells in notebooks 09 and 10 have their old downstream cel
 5. **Build reusable code and tests later.** Once the notebook workflow stabilizes, move shared processing into `src/` and add focused tests for path discovery, missing frames/faces, coordinate conversion, and output schemas.
 6. **Refresh dataset metadata if needed.** The saved 1,000-row metadata CSV is stale relative to the current dataset inventory; a full scan should be a deliberate separate run.
 
-There is no need to rerun dataset downloads to address the current code/documentation issues. No files were removed from `data/`, no full detection batch was run, no model was added, and Git history was not rewritten.
+There is no need to rerun dataset downloads to address the current code/documentation issues. No files were removed from `data/`, no download or full detection batch was run during this follow-up, no model was added, and Git history was not rewritten. Existing Notebook 11/12 saved outputs and the sample manifest remain from their earlier successful runs; rerun the edited cells when ready to refresh their displayed summary and skip counts.
